@@ -66,6 +66,14 @@ pub fn build(b: *std.Build) void {
     exe.root_module.addImport("raylib", raylib);
     exe.root_module.addImport("raygui", raygui);
 
+    // ZLS detects this step and enables compiler diagnostics on save.
+    const exe_check = b.addExecutable(.{
+        .name = "zig_raylib_game",
+        .root_module = exe.root_module,
+    });
+    const check_step = b.step("check", "Check the app for compile errors");
+    check_step.dependOn(&exe_check.step);
+
     // This declares intent for the executable to be installed into the
     // install prefix when running `zig build` (i.e. when executing the default
     // step). By default the install prefix is `zig-out/` but can be overridden

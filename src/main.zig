@@ -10,14 +10,12 @@ var object_positions: std.ArrayList(rl.Vector2) = .empty;
 pub fn instantiate_object(gpa: std.mem.Allocator, positions: *std.ArrayList(rl.Vector2), rand: std.Random) anyerror!void {
     const position_x: u32 = rand.intRangeAtMost(u32, 0, screen_width);
     const position_y: u32 = rand.intRangeAtMost(u32, 0, screen_height);
-    const i: usize = positions.items.len;
-    std.debug.print("Position {}: ({}, {})\n", .{ i, position_x, position_y });
 
     const position_vec2: rl.Vector2 = rl.Vector2{
         .x = @floatFromInt(position_x),
         .y = @floatFromInt(position_y),
     };
-    try positions.append(gpa, position_vec2);
+    try positions.*.append(gpa, position_vec2);
 }
 
 pub fn main(init: std.process.Init) anyerror!void {
@@ -57,17 +55,22 @@ pub fn main(init: std.process.Init) anyerror!void {
         // Draw
         //----------------------------------------------------------------------------------
         rl.beginDrawing();
+        defer rl.endDrawing();
+
+        rl.clearBackground(.black);
         for (object_positions.items) |pos| {
             rl.drawCircleV(pos, ball_radius, .white);
         }
 
-        defer rl.endDrawing();
-
-        rl.clearBackground(.black);
         var mouse_pos_text_buf: [64]u8 = undefined;
         const mouse_pos_text: [:0]const u8 = try std.mem.printSentinel(&mouse_pos_text_buf, "Mouse pos: ({}, {})", .{ mouse_pos.x, mouse_pos.y }, 0);
 
+        var object_count_text_buf: [64]u8 = undefined;
+        const object_count_text: [:0]const u8 = try std.mem.printSentinel(&object_count_text_buf, "Object count: {}", .{object_positions.items.len}, 0);
+
+        rl.drawText(object_count_text, screen_width - 200, screen_height - 20, 20, .sky_blue);
         rl.drawText(mouse_pos_text, 0, screen_height - 20, 20, .sky_blue);
+
         //----------------------------------------------------------------------------------
     }
 }
