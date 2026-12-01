@@ -1,15 +1,28 @@
 const std = @import("std");
 const rl = @import("raylib");
 
-const object_count: u32 = 2000;
-const ball_radius: f32 = 5.0;
+const initial_object_count: u32 = 1000;
+const ball_radius: f32 = 1.0;
+const screen_width = 800;
+const screen_height = 450;
 var object_positions: std.ArrayList(rl.Vector2) = .empty;
+
+pub fn instantiate_object(gpa: std.mem.Allocator, positions: *std.ArrayList(rl.Vector2), rand: std.Random) anyerror!void {
+    const position_x: u32 = rand.intRangeAtMost(u32, 0, screen_width);
+    const position_y: u32 = rand.intRangeAtMost(u32, 0, screen_height);
+    const i: usize = positions.items.len;
+    std.debug.print("Position {}: ({}, {})\n", .{ i, position_x, position_y });
+
+    const position_vec2: rl.Vector2 = rl.Vector2{
+        .x = @floatFromInt(position_x),
+        .y = @floatFromInt(position_y),
+    };
+    try positions.append(gpa, position_vec2);
+}
 
 pub fn main(init: std.process.Init) anyerror!void {
     // Initialization
     //--------------------------------------------------------------------------------------
-    const screen_width = 800;
-    const screen_height = 450;
 
     const allocator = init.gpa;
     defer object_positions.deinit(allocator);
@@ -18,15 +31,8 @@ pub fn main(init: std.process.Init) anyerror!void {
 
     const rand = prng.random();
 
-    for (0..object_count) |_| {
-        const position_x: u32 = rand.intRangeAtMost(u32, 0, screen_width);
-        const position_y: u32 = rand.intRangeAtMost(u32, 0, screen_height);
-
-        const position_vec2: rl.Vector2 = rl.Vector2{
-            .x = @floatFromInt(position_x),
-            .y = @floatFromInt(position_y),
-        };
-        try object_positions.append(allocator, position_vec2);
+    for (0..initial_object_count) |_| {
+        try instantiate_object(allocator, &object_positions, rand);
     }
 
     rl.initWindow(screen_width, screen_height, "raylib-zig [core] example - basic window");
@@ -42,19 +48,26 @@ pub fn main(init: std.process.Init) anyerror!void {
         //----------------------------------------------------------------------------------
         // TODO: Update your variables here
         //----------------------------------------------------------------------------------
+        const mouse_pos: rl.Vector2 = rl.getMousePosition();
+        const char_pressed: i32 = rl.getCharPressed();
+        if (char_pressed == 's') {
+            try instantiate_object(allocator, &object_positions, rand);
+        }
 
         // Draw
         //----------------------------------------------------------------------------------
         rl.beginDrawing();
         for (object_positions.items) |pos| {
-            rl.drawCircleV(pos, ball_radius, .maroon);
+            rl.drawCircleV(pos, ball_radius, .white);
         }
 
         defer rl.endDrawing();
 
-        rl.clearBackground(.white);
+        rl.clearBackground(.black);
+        var mouse_pos_text_buf: [64]u8 = undefined;
+        const mouse_pos_text: [:0]const u8 = try std.mem.printSentinel(&mouse_pos_text_buf, "Mouse pos: ({}, {})", .{ mouse_pos.x, mouse_pos.y }, 0);
 
-        rl.drawText("Congrats! You created your first window!", 190, 200, 20, .light_gray);
+        rl.drawText(mouse_pos_text, 0, screen_height - 20, 20, .sky_blue);
         //----------------------------------------------------------------------------------
     }
 }
