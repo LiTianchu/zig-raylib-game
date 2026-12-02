@@ -3,8 +3,8 @@ const rl = @import("raylib");
 
 const initial_object_count: u32 = 1000;
 const ball_radius: f32 = 2.0;
-const move_target_change_cd_sec:f32 = 7.0;
-const move_target_change_cd_variation:f32 = 3.0;
+const move_target_change_cd_sec: f32 = 7.0;
+const move_target_change_cd_variation: f32 = 3.0;
 const screen_width = 1280;
 const screen_height = 800;
 var current_move_method: MoveMethod = MoveMethod.random;
@@ -13,16 +13,15 @@ var object_positions: std.ArrayList(rl.Vector2) = .empty;
 var object_move_targets: std.ArrayList(rl.Vector2) = .empty;
 var object_next_move_sec: std.ArrayList(f32) = .empty;
 
-const MoveMethod = enum{
+const MoveMethod = enum {
     random,
 };
 
-pub fn is_position_at_world_edge(pos: rl.Vector2) bool{
-   return pos.x <= 0 + (ball_radius/2.0) or pos.x >= screen_width - (ball_radius/2.0) or pos.y <= 0+(ball_radius/2.0) or pos.y >= screen_height - (ball_radius/2.0);
+pub fn is_position_at_world_edge(pos: rl.Vector2) bool {
+    return pos.x <= 0 + (ball_radius / 2.0) or pos.x >= screen_width - (ball_radius / 2.0) or pos.y <= 0 + (ball_radius / 2.0) or pos.y >= screen_height - (ball_radius / 2.0);
 }
 
-
-pub fn get_random_unsigned_vector2(rand: std.Random, min_x: u32, min_y:u32, max_x:u32, max_y:u32) rl.Vector2{
+pub fn get_random_unsigned_vector2(rand: std.Random, min_x: u32, min_y: u32, max_x: u32, max_y: u32) rl.Vector2 {
     const rand_x: u32 = rand.intRangeAtMost(u32, min_x, max_x);
     const rand_y: u32 = rand.intRangeAtMost(u32, min_y, max_y);
 
@@ -33,27 +32,27 @@ pub fn get_random_unsigned_vector2(rand: std.Random, min_x: u32, min_y:u32, max_
     return rand_vec2;
 }
 
-pub fn instantiate_object(gpa: std.mem.Allocator, positions: *std.ArrayList(rl.Vector2),move_targets: *std.ArrayList(rl.Vector2),next_move_sec: *std.ArrayList(f32), rand: std.Random) anyerror!void {
-    const position_vec2: rl.Vector2 = get_random_unsigned_vector2(rand, 0, 0, screen_width,screen_height);
+pub fn instantiate_object(gpa: std.mem.Allocator, positions: *std.ArrayList(rl.Vector2), move_targets: *std.ArrayList(rl.Vector2), next_move_sec: *std.ArrayList(f32), rand: std.Random) anyerror!void {
+    const position_vec2: rl.Vector2 = get_random_unsigned_vector2(rand, 0, 0, screen_width, screen_height);
 
     try move_targets.append(gpa, position_vec2);
     try positions.append(gpa, position_vec2);
     try next_move_sec.append(gpa, 0.0);
 }
 
-pub fn process_object_move_random(positions: *std.ArrayList(rl.Vector2),move_targets: *std.ArrayList(rl.Vector2), next_move_sec:*std.ArrayList(f32), rand: std.Random) void{
+pub fn process_object_move_random(positions: *std.ArrayList(rl.Vector2), move_targets: *std.ArrayList(rl.Vector2), next_move_sec: *std.ArrayList(f32), rand: std.Random) void {
     for (0..move_targets.items.len) |i| {
-        if (next_move_sec.items[i] < time_elapsed_since_start or is_position_at_world_edge(positions.items[i]) or positions.items[i].distanceSqr(move_targets.items[i])<1e-5){
-            const position_vec2: rl.Vector2 = get_random_unsigned_vector2(rand, 0, 0, screen_width,screen_height);
+        if (next_move_sec.items[i] < time_elapsed_since_start or is_position_at_world_edge(positions.items[i]) or positions.items[i].distanceSqr(move_targets.items[i]) < 1e-5) {
+            const position_vec2: rl.Vector2 = get_random_unsigned_vector2(rand, 0, 0, screen_width, screen_height);
             move_targets.items[i] = position_vec2;
             next_move_sec.items[i] = time_elapsed_since_start + ((move_target_change_cd_sec - move_target_change_cd_variation) + move_target_change_cd_variation * rand.float(f32));
         }
 
-        move_object(positions, i, move_targets.items[i],1.0);
+        move_object(positions, i, move_targets.items[i], 1.0);
     }
 }
 
-pub fn move_object(positions: *std.ArrayList(rl.Vector2), index: usize, target: rl.Vector2, move_max_dist: f32) void{
+pub fn move_object(positions: *std.ArrayList(rl.Vector2), index: usize, target: rl.Vector2, move_max_dist: f32) void {
     const new_pos: rl.Vector2 = positions.items[index].moveTowards(target, move_max_dist);
     positions.items[index] = new_pos;
 }
@@ -95,7 +94,7 @@ pub fn main(init: std.process.Init) anyerror!void {
         const mouse_pos: rl.Vector2 = rl.getMousePosition();
 
         const char_pressed: i32 = rl.getCharPressed();
-        if (char_pressed == 's'){
+        if (char_pressed == 's') {
             try instantiate_object(allocator, &object_positions, &object_move_targets, &object_next_move_sec, rand);
         }
 
@@ -110,10 +109,10 @@ pub fn main(init: std.process.Init) anyerror!void {
             rl.drawCircleV(pos, ball_radius, .white);
         }
 
-        switch (current_move_method){
+        switch (current_move_method) {
             .random => {
-               process_object_move_random(&object_positions,&object_move_targets,&object_next_move_sec, rand);
-            }
+                process_object_move_random(&object_positions, &object_move_targets, &object_next_move_sec, rand);
+            },
         }
 
         var mouse_pos_text_buf: [64]u8 = undefined;
@@ -126,5 +125,4 @@ pub fn main(init: std.process.Init) anyerror!void {
         rl.drawText(mouse_pos_text, 0, screen_height - 20, 20, .sky_blue);
         //----------------------------------------------------------------------------------
     }
-
 }
