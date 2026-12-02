@@ -18,7 +18,10 @@ const MoveMethod = enum {
 };
 
 pub fn is_position_at_world_edge(pos: rl.Vector2) bool {
-    return pos.x <= 0 + (ball_radius / 2.0) or pos.x >= screen_width - (ball_radius / 2.0) or pos.y <= 0 + (ball_radius / 2.0) or pos.y >= screen_height - (ball_radius / 2.0);
+    return pos.x <= 0 + (ball_radius / 2.0) or
+        pos.x >= screen_width - (ball_radius / 2.0) or
+        pos.y <= 0 + (ball_radius / 2.0) or
+        pos.y >= screen_height - (ball_radius / 2.0);
 }
 
 pub fn get_random_unsigned_vector2(rand: std.Random, min_x: u32, min_y: u32, max_x: u32, max_y: u32) rl.Vector2 {
@@ -42,10 +45,15 @@ pub fn instantiate_object(gpa: std.mem.Allocator, positions: *std.ArrayList(rl.V
 
 pub fn process_object_move_random(positions: *std.ArrayList(rl.Vector2), move_targets: *std.ArrayList(rl.Vector2), next_move_sec: *std.ArrayList(f32), rand: std.Random) void {
     for (0..move_targets.items.len) |i| {
-        if (next_move_sec.items[i] < time_elapsed_since_start or is_position_at_world_edge(positions.items[i]) or positions.items[i].distanceSqr(move_targets.items[i]) < 1e-5) {
+        if (next_move_sec.items[i] < time_elapsed_since_start or
+            is_position_at_world_edge(positions.items[i]) or
+            positions.items[i].distanceSqr(move_targets.items[i]) < 1e-5)
+        {
             const position_vec2: rl.Vector2 = get_random_unsigned_vector2(rand, 0, 0, screen_width, screen_height);
             move_targets.items[i] = position_vec2;
-            next_move_sec.items[i] = time_elapsed_since_start + ((move_target_change_cd_sec - move_target_change_cd_variation) + move_target_change_cd_variation * rand.float(f32));
+            next_move_sec.items[i] = time_elapsed_since_start +
+                ((move_target_change_cd_sec - move_target_change_cd_variation) +
+                    move_target_change_cd_variation * rand.float(f32));
         }
 
         move_object(positions, i, move_targets.items[i], 1.0);
