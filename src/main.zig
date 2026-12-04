@@ -1,12 +1,20 @@
 const std = @import("std");
 const rl = @import("raylib");
+const QuadTree = @import("QuadTree.zig").QuadTree;
+const Entity = @import("Entity.zig").Entity;
 
 const initial_object_count: u32 = 1000;
 const ball_radius: f32 = 2.0;
+const move_speed: f32 = 0.0;
 const move_target_change_cd_sec: f32 = 7.0;
 const move_target_change_cd_variation: f32 = 3.0;
 const screen_width = 1280;
 const screen_height = 800;
+const quad_tree_capacity: u32 = 16;
+const quad_tree_initial_depth: u32 = 0;
+const quad_tree_max_depth: u32 = 16;
+const show_quad_tree_visual: bool = true;
+
 var current_move_method: MoveMethod = MoveMethod.random;
 var time_elapsed_since_start: f32 = 0.0;
 var object_positions: std.ArrayList(rl.Vector2) = .empty;
@@ -56,7 +64,7 @@ pub fn process_object_move_random(positions: *std.ArrayList(rl.Vector2), move_ta
                     move_target_change_cd_variation * rand.float(f32));
         }
 
-        move_object(positions, i, move_targets.items[i], 1.0);
+        move_object(positions, i, move_targets.items[i], move_speed);
     }
 }
 
@@ -64,6 +72,8 @@ pub fn move_object(positions: *std.ArrayList(rl.Vector2), index: usize, target: 
     const new_pos: rl.Vector2 = positions.items[index].moveTowards(target, move_max_dist);
     positions.items[index] = new_pos;
 }
+
+pub fn draw_quad_tree_visual() void {}
 
 pub fn main(init: std.process.Init) anyerror!void {
     // Initialization
@@ -73,6 +83,8 @@ pub fn main(init: std.process.Init) anyerror!void {
     defer object_positions.deinit(allocator);
     defer object_move_targets.deinit(allocator);
     defer object_next_move_sec.deinit(allocator);
+    var quad_tree = QuadTree(Entity).init(allocator, rl.Vector2.init(0, 0), rl.Vector2.init(@floatFromInt(screen_width), @floatFromInt(screen_height)), quad_tree_capacity, quad_tree_initial_depth, quad_tree_max_depth);
+    defer quad_tree.deinit() catch {};
 
     var prng: std.Random.DefaultPrng = .init(69);
 
@@ -80,6 +92,12 @@ pub fn main(init: std.process.Init) anyerror!void {
 
     for (0..initial_object_count) |_| {
         try instantiate_object(allocator, &object_positions, &object_move_targets, &object_next_move_sec, rand);
+    }
+
+    for (0..object_positions.items.len) |i| {
+        quad_tree.insert(object_positions.items[i], Entity.init(i)) catch |err| {
+            std.debug.print("Item position insert failed: {}\n err:{}", .{ object_positions.items[i], err });
+        };
     }
 
     rl.initWindow(screen_width, screen_height, "raylib-zig [core] example - basic window");
@@ -121,6 +139,9 @@ pub fn main(init: std.process.Init) anyerror!void {
             .random => {
                 process_object_move_random(&object_positions, &object_move_targets, &object_next_move_sec, rand);
             },
+        }
+        if (show_quad_tree_visual) {
+            draw_quad_tree_visual();
         }
 
         var mouse_pos_text_buf: [64]u8 = undefined;
