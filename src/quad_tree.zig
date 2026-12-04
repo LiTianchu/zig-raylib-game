@@ -1,5 +1,6 @@
 const std = @import("std");
 const rl = @import("raylib");
+const Entity = @import("entity.zig").Entity;
 
 fn QuadTreeItem(comptime T: type) type {
     return struct {
@@ -145,8 +146,21 @@ pub fn QuadTree(comptime T: type) type {
             }
         }
 
-        pub fn refresh(_: *Self, positions: *const std.ArrayList(rl.Vector2)) void {
-            std.debug.print("Refreshing QuadTree with {} items", .{positions.items.len});
+        fn clear(self: *Self) !void {
+            for (self.children.items) |*child| {
+                try child.deinit();
+            }
+
+            self.children.clearAndFree(self.allocator);
+            self.items.clearRetainingCapacity();
+        }
+
+        pub fn refresh(self: *Self, entities: *const std.ArrayList(T), positions: *const std.ArrayList(rl.Vector2)) !void {
+            try self.clear();
+
+            for (entities.items, positions.items) |e, p| {
+                try self.insert(p, e);
+            }
         }
 
         pub fn get_all_boxes(

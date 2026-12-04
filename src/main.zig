@@ -3,22 +3,23 @@ const rl = @import("raylib");
 const QuadTree = @import("quad_tree.zig").QuadTree;
 const Entity = @import("entity.zig").Entity;
 
-const initial_object_count: u32 = 5;
+const initial_object_count: u32 = 2000;
 const ball_radius: f32 = 2.0;
-const move_speed: f32 = 0.0;
+const move_speed: f32 = 2.0;
 const move_target_change_cd_sec: f32 = 7.0;
 const move_target_change_cd_variation: f32 = 3.0;
 const screen_width = 1280;
 const screen_height = 800;
-const quad_tree_capacity: u32 = 4;
+const quad_tree_capacity: u32 = 8;
 const quad_tree_initial_depth: u32 = 0;
-const quad_tree_max_depth: u32 = 16;
+const quad_tree_max_depth: u32 = 8;
 const show_quad_tree_visual: bool = true;
-const quad_tree_bbox_visual_thickness: f32 = 1.0;
-const quad_tree_bbox_visual_color: rl.Color = .red;
+const quad_tree_bbox_visual_thickness: f32 = 0.5;
+const quad_tree_bbox_visual_color: rl.Color = rl.Color.init(227, 141, 213, 255);
 
 var current_move_method: MoveMethod = MoveMethod.random;
 var time_elapsed_since_start: f32 = 0.0;
+var object_entities: std.ArrayList(Entity) = .empty;
 var object_positions: std.ArrayList(rl.Vector2) = .empty;
 var object_move_targets: std.ArrayList(rl.Vector2) = .empty;
 var object_next_move_sec: std.ArrayList(f32) = .empty;
@@ -45,9 +46,10 @@ pub fn get_random_unsigned_vector2(rand: std.Random, min_x: u32, min_y: u32, max
     return rand_vec2;
 }
 
-pub fn instantiate_object(gpa: std.mem.Allocator, positions: *std.ArrayList(rl.Vector2), move_targets: *std.ArrayList(rl.Vector2), next_move_sec: *std.ArrayList(f32), rand: std.Random) anyerror!void {
+pub fn instantiate_object(gpa: std.mem.Allocator, entity_id: usize, entities: *std.ArrayList(Entity), positions: *std.ArrayList(rl.Vector2), move_targets: *std.ArrayList(rl.Vector2), next_move_sec: *std.ArrayList(f32), rand: std.Random) anyerror!void {
     const position_vec2: rl.Vector2 = get_random_unsigned_vector2(rand, 0, 0, screen_width, screen_height);
 
+    try entities.append(gpa, Entity.init(entity_id));
     try move_targets.append(gpa, position_vec2);
     try positions.append(gpa, position_vec2);
     try next_move_sec.append(gpa, 0.0);
@@ -103,6 +105,7 @@ pub fn main(init: std.process.Init) anyerror!void {
     // Initialization
     //--------------------------------------------------------------------------------------
     const allocator = init.gpa;
+    defer object_entities.deinit(allocator);
     defer object_positions.deinit(allocator);
     defer object_move_targets.deinit(allocator);
     defer object_next_move_sec.deinit(allocator);
@@ -113,8 +116,8 @@ pub fn main(init: std.process.Init) anyerror!void {
 
     const rand = prng.random();
 
-    for (0..initial_object_count) |_| {
-        try instantiate_object(allocator, &object_positions, &object_move_targets, &object_next_move_sec, rand);
+    for (0..initial_object_count) |i| {
+        try instantiate_object(allocator, i, &object_entities, &object_positions, &object_move_targets, &object_next_move_sec, rand);
     }
 
     for (0..object_positions.items.len) |i| {
@@ -144,8 +147,11 @@ pub fn main(init: std.process.Init) anyerror!void {
 
         const char_pressed: i32 = rl.getCharPressed();
         if (char_pressed == 's') {
-            try instantiate_object(allocator, &object_positions, &object_move_targets, &object_next_move_sec, rand);
+            try instantiate_object(allocator, object_entities.items.len, &object_entities, &object_positions, &object_move_targets, &object_next_move_sec, rand);
         }
+
+        // TODO: Optimize this
+        try quad_tree.refresh(&object_entities, &object_positions);
 
         // Draw
         //----------------------------------------------------------------------------------
@@ -176,6 +182,7 @@ pub fn main(init: std.process.Init) anyerror!void {
 
         rl.drawText(object_count_text, screen_width - 200, screen_height - 40, 20, .sky_blue);
         rl.drawText(mouse_pos_text, 30, screen_height - 40, 20, .sky_blue);
+        rl.drawFPS((screen_width / 2) - 30, 20);
         //----------------------------------------------------------------------------------
     }
 }
