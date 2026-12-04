@@ -1,19 +1,21 @@
 const std = @import("std");
 const rl = @import("raylib");
-const QuadTree = @import("QuadTree.zig").QuadTree;
-const Entity = @import("Entity.zig").Entity;
+const QuadTree = @import("quad_tree.zig").QuadTree;
+const Entity = @import("entity.zig").Entity;
 
-const initial_object_count: u32 = 1000;
+const initial_object_count: u32 = 5;
 const ball_radius: f32 = 2.0;
 const move_speed: f32 = 0.0;
 const move_target_change_cd_sec: f32 = 7.0;
 const move_target_change_cd_variation: f32 = 3.0;
 const screen_width = 1280;
 const screen_height = 800;
-const quad_tree_capacity: u32 = 16;
+const quad_tree_capacity: u32 = 4;
 const quad_tree_initial_depth: u32 = 0;
 const quad_tree_max_depth: u32 = 16;
 const show_quad_tree_visual: bool = true;
+const quad_tree_bbox_visual_thickness: f32 = 1.0;
+const quad_tree_bbox_visual_color: rl.Color = .red;
 
 var current_move_method: MoveMethod = MoveMethod.random;
 var time_elapsed_since_start: f32 = 0.0;
@@ -73,12 +75,33 @@ pub fn move_object(positions: *std.ArrayList(rl.Vector2), index: usize, target: 
     positions.items[index] = new_pos;
 }
 
-pub fn draw_quad_tree_visual() void {}
+pub fn draw_quad_tree_visual(allocator: std.mem.Allocator, quad_tree: QuadTree(Entity)) anyerror!void {
+    var boxes: std.ArrayList(rl.Rectangle) = .empty;
+    defer boxes.deinit(allocator);
+    try quad_tree.get_all_boxes(allocator, &boxes);
+
+    // Start Draw boxes
+    for (boxes.items) |box| {
+        rl.drawRectangleLinesEx(box, quad_tree_bbox_visual_thickness, quad_tree_bbox_visual_color);
+    }
+    // End draw boxes
+
+    const curr_highest_depth: usize = quad_tree.tree_height;
+    const curr_num_boxes: usize = boxes.items.len;
+
+    var depth_text_buf: [64]u8 = undefined;
+    const depth_text: [:0]const u8 = try std.mem.printSentinel(&depth_text_buf, "Highest Quad Tree Depth: {}", .{curr_highest_depth}, 0);
+
+    var num_boxes_text_buf: [64]u8 = undefined;
+    const num_boxes_text: [:0]const u8 = try std.mem.printSentinel(&num_boxes_text_buf, "Quad Tree Nodes: {}", .{curr_num_boxes}, 0);
+
+    rl.drawText(depth_text, screen_width - 300, 20, 20, .sky_blue);
+    rl.drawText(num_boxes_text, screen_width - 300, 40, 20, .sky_blue);
+}
 
 pub fn main(init: std.process.Init) anyerror!void {
     // Initialization
     //--------------------------------------------------------------------------------------
-
     const allocator = init.gpa;
     defer object_positions.deinit(allocator);
     defer object_move_targets.deinit(allocator);
@@ -140,8 +163,9 @@ pub fn main(init: std.process.Init) anyerror!void {
                 process_object_move_random(&object_positions, &object_move_targets, &object_next_move_sec, rand);
             },
         }
+
         if (show_quad_tree_visual) {
-            draw_quad_tree_visual();
+            try draw_quad_tree_visual(allocator, quad_tree);
         }
 
         var mouse_pos_text_buf: [64]u8 = undefined;
@@ -150,8 +174,8 @@ pub fn main(init: std.process.Init) anyerror!void {
         var object_count_text_buf: [64]u8 = undefined;
         const object_count_text: [:0]const u8 = try std.mem.printSentinel(&object_count_text_buf, "Object count: {}", .{object_positions.items.len}, 0);
 
-        rl.drawText(object_count_text, screen_width - 200, screen_height - 20, 20, .sky_blue);
-        rl.drawText(mouse_pos_text, 0, screen_height - 20, 20, .sky_blue);
+        rl.drawText(object_count_text, screen_width - 200, screen_height - 40, 20, .sky_blue);
+        rl.drawText(mouse_pos_text, 30, screen_height - 40, 20, .sky_blue);
         //----------------------------------------------------------------------------------
     }
 }

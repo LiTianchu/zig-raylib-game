@@ -28,6 +28,7 @@ pub fn QuadTree(comptime T: type) type {
         capacity: u32,
         curr_depth: u32,
         max_depth: u32,
+        tree_height: u32,
 
         items: std.ArrayList(QuadTreeItem(T)),
         children: std.ArrayList(Self),
@@ -35,7 +36,7 @@ pub fn QuadTree(comptime T: type) type {
         allocator: std.mem.Allocator,
 
         pub fn init(allocator: std.mem.Allocator, position: rl.Vector2, size: rl.Vector2, capacity: u32, curr_depth: u32, max_depth: u32) Self {
-            return .{ .allocator = allocator, .position = position, .size = size, .capacity = capacity, .curr_depth = curr_depth, .max_depth = max_depth, .items = .empty, .children = .empty };
+            return .{ .allocator = allocator, .position = position, .size = size, .capacity = capacity, .curr_depth = curr_depth, .max_depth = max_depth, .tree_height = curr_depth, .items = .empty, .children = .empty };
         }
 
         pub fn deinit(self: *Self) anyerror!void {
@@ -59,7 +60,15 @@ pub fn QuadTree(comptime T: type) type {
                 }
                 try self.split();
             }
-            return self.children.items[self.child_index(item_position)].insert(item_position, item);
+
+            try self.children.items[self.child_index(item_position)].insert(item_position, item);
+
+            for (0..4) |i| {
+                if (self.tree_height < self.children.items[i].tree_height) {
+                    self.tree_height = self.children.items[i].tree_height;
+                }
+            }
+            return;
         }
 
         fn is_position_in_bbox(self: *const Self, item_position: rl.Vector2) bool {
@@ -103,7 +112,13 @@ pub fn QuadTree(comptime T: type) type {
             return left | right;
         }
 
-        pub fn query(self: *const Self, query_position: rl.Vector2, query_box_size: rl.Vector2, result: *std.ArrayList(T), allocator: std.mem.Allocator) void {
+        pub fn query(
+            self: *const Self,
+            allocator: std.mem.Allocator,
+            query_position: rl.Vector2,
+            query_box_size: rl.Vector2,
+            out: *std.ArrayList(T),
+        ) void {
             // skip this node if it does not overlap with the query box
             if (self.position.x > query_position.x + query_box_size.x or
                 query_position.x > self.position.x + self.size.x or
@@ -119,19 +134,34 @@ pub fn QuadTree(comptime T: type) type {
                     item.position.y >= query_position.y and
                     item.position.y < query_position.y + query_box_size.y)
                 {
-                    result.addOne(allocator, item);
+                    out.append(allocator, item);
                 }
             }
 
             if (self.children.items.len != 0) {
                 for (self.children) |child| {
-                    child.query(query_position, query_box_size, result, allocator);
+                    child.query(allocator, query_position, query_box_size, out);
                 }
             }
         }
 
         pub fn refresh(_: *Self, positions: *const std.ArrayList(rl.Vector2)) void {
             std.debug.print("Refreshing QuadTree with {} items", .{positions.items.len});
+        }
+
+        pub fn get_all_boxes(
+            self: *const Self,
+            allocator: std.mem.Allocator,
+            out: *std.ArrayList(rl.Rectangle),
+        ) std.mem.Allocator.Error!void {
+            const rect: rl.Rectangle = rl.Rectangle.init(self.position.x, self.position.y, self.size.x, self.size.y);
+            try out.append(
+                allocator,
+                rect,
+            );
+            for (self.children.items) |child| {
+                try child.get_all_boxes(allocator, out);
+            }
         }
     };
 }
