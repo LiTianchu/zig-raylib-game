@@ -126,9 +126,21 @@ pub fn main(init: std.process.Init) anyerror!void {
         };
     }
 
+    rl.setConfigFlags(.{
+        .window_transparent = true,
+        .window_undecorated = true,
+        .window_topmost = true,
+        .window_mouse_passthrough = true,
+    });
+
     rl.initWindow(screen_width, screen_height, "raylib-zig [core] example - basic window");
 
     defer rl.closeWindow(); // Close window and OpenGL context
+
+    const monitor = rl.getCurrentMonitor();
+    const monitor_pos = rl.getMonitorPosition(monitor);
+    rl.setWindowPosition(@intFromFloat(monitor_pos.x), @intFromFloat(monitor_pos.y));
+    rl.setWindowSize(screen_width, screen_height);
 
     rl.setTargetFPS(60); // Set our game to run at 60 frames-per-second
     //--------------------------------------------------------------------------------------
@@ -159,7 +171,7 @@ pub fn main(init: std.process.Init) anyerror!void {
         rl.beginDrawing();
         defer rl.endDrawing();
 
-        rl.clearBackground(.black);
+        rl.clearBackground(.blank);
         for (object_positions.items) |pos| {
             rl.drawCircleV(pos, ball_radius, .white);
         }
